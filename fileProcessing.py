@@ -26,9 +26,9 @@ def cpg_filter(input_filename, output_filename, filter_sites):
         lines = (line.split(",") for line in infile)
         filtered_lines = []
         for line in tqdm(lines, desc="Filtering lines"):
-            if line[0] in sites:
+            if line[0] in sites or line[0] == "DNAmPACKYRS" or line[0] == "SRSmokingStatus":
                 filtered_lines.append(line)
-        filtered_lines.sort(key=lambda line: sites[line[0]])
+        filtered_lines.sort(key=lambda line: sites.get(line[0], -1))
         with open(output_filename, "w") as outfile:
             for line in tqdm(filtered_lines, desc="Writing filtered lines"):
                 outfile.write(",".join(line))
@@ -48,12 +48,12 @@ def csv_transposer(input_filename, output_filename):
     transpose.compute()
 
 
-def split_data_labels(input_filename, data_filename, label_filename):
+def split_data_labels(input_filename, data_filename, label_filename, split_col):
     with open(input_filename, "r") as infile:    
         lines = (line.split(",") for line in infile)
         with open(data_filename, "w") as data_file, open(label_filename, "w") as label_file:
             for line in tqdm(lines, desc="Splitting into data and label files"):
-                labels, data = line[:8], line[8:]
+                labels, data = line[:split_col], line[split_col:]
                 label_file.write(",".join(labels) + "\n")
                 data_file.write(",".join(data))
                 
@@ -91,6 +91,7 @@ if __name__ == '__main__':
     parser_split.add_argument("input_file", help="Path to the input file")
     parser_split.add_argument("data_file", help="Path to the output data file")
     parser_split.add_argument("label_file", help="Path to the output label file")
+    parser_split.add_argument("split_col", type=int, help="Column to split labels and data between")
 
     args = parser.parse_args()
 
@@ -116,5 +117,5 @@ if __name__ == '__main__':
         elif args.function == "transpose":
             csv_transposer(args.input_file, args.output_file)
         elif args.function == "split":
-            split_data_labels(args.input_file, args.data_file, args.label_file)
+            split_data_labels(args.input_file, args.data_file, args.label_file, args.split_col)
     

@@ -21,5 +21,8 @@ python3 Code/fileProcessing.py -d "$directory" headerMerge "${working_filename}.
 # filtering CpG sites for generating GrimAge DNAmPkyrs score
 python3 Code/fileProcessing.py -d "$directory" filter "${working_filename}_merged.csv" "${working_filename}_filtered.csv" DNAmPkyrs.csv
 
-# transposing data for ML training
-python3 Code/fileProcessing.py -d "$directory" transpose "${working_filename}_filtered.csv" "${working_filename}_transposed.csv" 
+# transposing data for GrimAge DNAmPkYrs computation
+python3 Code/fileProcessing.py -d "$directory" transpose "${working_filename}_filtered.csv" "${working_filename}_filtered_transposed.csv" 
+
+# data and label splitting
+python3 Code/fileProcessing.py -d "$directory" split "${working_filename}_filtered_transposed.csv" pkyrs_data.csv pkyrs_labels.csv 2
