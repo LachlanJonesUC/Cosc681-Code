@@ -20,7 +20,7 @@ def header_merge(input_filename, output_filename):
                 outfile.write(",".join(line))
 
 
-def cpg_filter(input_filename, output_filename, filter_sites, output_sites=None):
+def cpg_filter(input_filename, output_filename, filter_sites):
     with open(input_filename, "r") as infile, open(filter_sites, "r") as sites_file:
         sites = {site: i for i, site in enumerate(line.split(",")[1] for line in sites_file)}
         lines = (line.split(",") for line in infile)
@@ -35,12 +35,6 @@ def cpg_filter(input_filename, output_filename, filter_sites, output_sites=None)
         print("Missed GrimAge CpG sites:")
         missed_sites = set(sites.keys()) - set(line[0] for line in filtered_lines)
         print(missed_sites) 
-    if output_sites is not None:
-        with open(filter_sites, "r") as sites_file, open(output_sites, "w") as sites_output:
-            lines = (line.split(",") for line in sites_file)
-            for line in tqdm(lines, desc="Generating common coefficients"):
-                if line[1] not in missed_sites or line[1] == "Intercept":
-                    sites_output.write(",".join(line))
 
 
 def csv_transposer(input_filename, output_filename):
@@ -86,7 +80,6 @@ if __name__ == '__main__':
     parser_filter.add_argument("input_file", help="Path to the input CSV file")
     parser_filter.add_argument("output_file", help="Path to the output merged CSV file")
     parser_filter.add_argument("filter_sites", help="Path to the filter sites CSV file")
-    parser_filter.add_argument("--output_sites", help="Optional: path to save sites from filter_sites found in input_file", default=None)
 
     # Parser for transpose
     parser_transpose = subparsers.add_parser("transpose", help="Transpose a CSV file")
@@ -108,8 +101,6 @@ if __name__ == '__main__':
             args.output_file = f"{args.data_folder}/{args.output_file}"
         if hasattr(args, 'filter_sites'):
             args.filter_sites = f"./Data/{args.filter_sites}"
-        if hasattr(args, 'output_sites') and args.output_sites is not None:
-            args.output_sites = f"{args.data_folder}/{args.output_sites}"
         if hasattr(args, 'data_file'):
             args.data_file = f"{args.data_folder}/{args.data_file}"
         if hasattr(args, 'label_file'):
@@ -121,7 +112,7 @@ if __name__ == '__main__':
         elif args.function == "headerMerge":
             header_merge(args.input_file, args.output_file)
         elif args.function == "filter":
-            cpg_filter(args.input_file, args.output_file, args.filter_sites, args.output_sites)
+            cpg_filter(args.input_file, args.output_file, args.filter_sites)
         elif args.function == "transpose":
             csv_transposer(args.input_file, args.output_file)
         elif args.function == "split":

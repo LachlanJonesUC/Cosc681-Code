@@ -19,7 +19,7 @@ python3 Code/fileProcessing.py -d "$directory" tsv2csv "${starting_filename}.txt
 python3 Code/fileProcessing.py -d "$directory" headerMerge "${working_filename}.csv" "${working_filename}_merged.csv"
 
 # filtering CpG sites for generating GrimAge DNAmPkyrs score
-python3 Code/fileProcessing.py -d "$directory" filter --output_sites "DNAmPkyrs_${working_filename}.csv" "${working_filename}_merged.csv" "${working_filename}_filtered.csv" DNAmPkyrs.csv
+python3 Code/fileProcessing.py -d "$directory" filter "${working_filename}_merged.csv" "${working_filename}_filtered.csv" DNAmPkyrs.csv
 
 # transposing data for ML training
 python3 Code/fileProcessing.py -d "$directory" transpose "${working_filename}_filtered.csv" "${working_filename}_transposed.csv" 
