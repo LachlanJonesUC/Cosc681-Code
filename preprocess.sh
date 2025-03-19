@@ -1,0 +1,21 @@
+#!/bin/bash
+
+directory="./Data/450k_qc"
+starting_filename="CAD_control_smokingEWAS_all_948_450k_422453"
+working_filename="smokingEWAS_450k"
+
+# directory="./Data/450k_truncated"
+# starting_filename="450k_truncated"
+# working_filename="450k_truncated"
+
+# file tsv to csv conversion 
+python3 Code/fileProcessing.py -d "$directory" tsv2csv "${starting_filename}.txt" "${working_filename}.csv"
+
+# header merging
+python3 Code/fileProcessing.py -d "$directory" headerMerge "${working_filename}.csv" "${working_filename}_merged.csv" 
+
+# transposing data for ML training
+python3 Code/fileProcessing.py -d "$directory" transpose "${working_filename}_merged.csv" "${working_filename}_transposed.csv" 
+
+# data and label splitting
+python3 Code/fileProcessing.py -d "$directory" split "${working_filename}_transposed.csv" "data.csv" "labels.csv" 
