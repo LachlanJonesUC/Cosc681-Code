@@ -4,9 +4,7 @@ This is a modified version of their package that changes two lines to remove pan
 https://pypi.org/project/transposecsv/
 """
 
-from multiprocessing.sharedctypes import Value
 import os 
-import boto3
 import pandas as pd 
 from tqdm import tqdm
 
