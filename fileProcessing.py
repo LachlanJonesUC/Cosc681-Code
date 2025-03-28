@@ -20,21 +20,26 @@ def header_merge(input_filename, output_filename):
                 outfile.write(','.join(line))
 
 
-def cpg_filter(input_filename, output_filename, filter_sites):
+def cpg_filter(input_filename, output_filename, filter_sites, header_lines):
     with open(input_filename, 'r') as infile, open(filter_sites, 'r') as sites_file:
+        filtered_lines = [] # don't filter headers from file
+        for _ in range(header_lines):
+            filtered_lines.append(infile.readline().split(','))
+            
         sites = {site: i for i, site in enumerate(_.split(',')[1] for _ in sites_file)}
         lines = (_.split(',') for _ in infile)
-        filtered_lines = []
+        # filtered_lines = []
         for line in tqdm(lines, desc='Filtering lines'):
-            if line[0] in sites or line[0] == 'DNAmPACKYRS' or line[0] == 'SRSmokingStatus':
+            # if line[0] in sites or line[0] == 'DNAmPACKYRS' or line[0] == 'SRSmokingStatus':
+            if line[0] in sites:
                 filtered_lines.append(line)
         filtered_lines.sort(key=lambda line: sites.get(line[0], -1))
         with open(output_filename, 'w') as outfile:
             for line in tqdm(filtered_lines, desc='Writing filtered lines'):
                 outfile.write(','.join(line))
-        print('Missed GrimAge CpG sites:')
+        print('Missed filter CpG sites:')
         missed_sites = set(sites.keys()) - set(line[0] for line in filtered_lines)
-        print(missed_sites) 
+        print(missed_sites)
 
 
 def csv_transposer(input_filename, output_filename):
@@ -80,6 +85,7 @@ if __name__ == '__main__':
     parser_filter.add_argument('input_file', help='Path to the input CSV file')
     parser_filter.add_argument('output_file', help='Path to the output filtered CSV file')
     parser_filter.add_argument('filter_sites', help='Path to the filter sites CSV file')
+    parser_filter.add_argument('header_lines', type=int, help='Number of header lines to read off before filtering data')
 
     # Parser for transpose
     parser_transpose = subparsers.add_parser('transpose', help='Transpose a CSV file')
@@ -113,7 +119,7 @@ if __name__ == '__main__':
     elif args.function == 'headerMerge':
         header_merge(args.input_file, args.output_file)
     elif args.function == 'filter':
-        cpg_filter(args.input_file, args.output_file, args.filter_sites)
+        cpg_filter(args.input_file, args.output_file, args.filter_sites, args.header_lines)
     elif args.function == 'transpose':
         csv_transposer(args.input_file, args.output_file)
     elif args.function == 'split':

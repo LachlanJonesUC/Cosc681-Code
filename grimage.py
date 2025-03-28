@@ -9,7 +9,7 @@ neg_class = SrSsLabel.NEVER
 def load_data(data_filename, coefficients_filename, labels_filename):
     data = np.genfromtxt(
         data_filename,
-        dtype=float,
+        dtype=np.float32,
         skip_header=1,
         delimiter=',',
         missing_values='',
@@ -19,7 +19,7 @@ def load_data(data_filename, coefficients_filename, labels_filename):
 
     coefficients = np.genfromtxt(
         coefficients_filename,
-        dtype=float,
+        dtype=np.float32,
         usecols=(2),
         delimiter=',',
         missing_values='', 
@@ -28,7 +28,8 @@ def load_data(data_filename, coefficients_filename, labels_filename):
 
     labels = np.genfromtxt(
         labels_filename,
-        dtype=[('pkyrs', float), ('smokingstatus', 'U20')],
+        usecols=(0, 9),
+        dtype=[('pkyrs', np.float32), ('smokingstatus', 'U20')],
         skip_header=1,
         delimiter=',',
         missing_values='',
@@ -42,7 +43,8 @@ def plot_roc_curve(fpr, tpr, sens=None, spec=None):
     plt.figure(figsize=(6, 6))
     plt.plot(fpr, tpr, color='blue', lw=2, label='ROC curve')
     if sens is not None and spec is not None:
-        plt.plot(1 - spec, sens,  'o', color='red', label='Optimal classifier')
+        plt.plot(1 - spec, sens, 'ro', label='Optimal classifier')
+        # plt.text(1 - spec, sens, f'({1 - spec:.2f}, {sens:.2f})', fontsize=8, verticalalignment='bottom', horizontalalignment='right')
     plt.plot([0, 1], [0, 1], color='gray', linestyle='--')  # Diagonal line for random guessing
     plt.xlim([0.0, 1.0])
     plt.ylim([0.0, 1.01])
@@ -61,7 +63,7 @@ def plot_boxplot(DNAmPkyrs, labels):
             DNAmPkyrs[labels['smokingstatus'] == SrSsLabel.EX], 
             DNAmPkyrs[labels['smokingstatus'] == SrSsLabel.CURRENT]
         ],
-        labels=[SrSsLabel.NEVER, SrSsLabel.EX, SrSsLabel.CURRENT],
+        tick_labels=[SrSsLabel.NEVER, SrSsLabel.EX, SrSsLabel.CURRENT],
         vert=False,
     )
 
@@ -76,7 +78,7 @@ def plot_boxplot(DNAmPkyrs, labels):
 
 def plot_confusion_matrix(cm, normalise=False):
     if normalise:
-        cm = cm.astype('float') / cm.sum(axis=1, keepdims=True)
+        cm = cm.astype(np.float32) / cm.sum(axis=1, keepdims=True)
     disp = ConfusionMatrixDisplay(confusion_matrix=cm, display_labels=[pos_class, neg_class])
     disp.plot(cmap='Blues')
     plt.title('Confusion Matrix')
@@ -109,13 +111,14 @@ def main():
     # sens_2 = tp / (fn + tp)
     # spec_2 = tn / (tn + fp)
 
-    # print(auc)
-    # print(threshold)
+    print(auc)
+    print(threshold)
     plot_roc_curve(fpr, tpr, sens, spec)
     plot_boxplot(DNAmPkyrs, labels)
-    # plot_confusion_matrix(cm, normalise=True)
+    plot_confusion_matrix(cm, normalise=True)
 
 main()
+
 # ------------------------------------------------------------
 
 # # compare provided dataset label pkyrs to model calculated pkyrs
