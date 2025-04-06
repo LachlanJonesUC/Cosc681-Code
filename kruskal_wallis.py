@@ -3,7 +3,7 @@ from scipy.stats import mannwhitneyu, kruskal
 import math
 from tqdm import tqdm
 import argparse
-from constants import SrSsLabel
+from utils import SrSsLabel
 
 def kruskal_wallis(line, never_mask, ex_mask, current_mask):
     """Run the Kruskal Wallis H test on a single line/CpG site"""
