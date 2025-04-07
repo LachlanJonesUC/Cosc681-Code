@@ -1,6 +1,6 @@
 import numpy as np
 from sklearn import linear_model
-from utils import load_data, classification_metrics
+from utils import load_data, log_regression_metrics
 
 def main():
     print("loading data")
@@ -40,15 +40,15 @@ def main():
 
     print("training")
     # ------------------------- Classification Models -------------------------
-    clf = linear_model.SGDClassifier(loss="log_loss", penalty="elasticnet")
-    # clf = linear_model.LogisticRegression(
-    #     solver='saga', 
-    #     penalty='elasticnet', 
-    #     l1_ratio=0.15, 
-    #     max_iter=500, # does what it says on the box
-    #     C=10, # inverse regularisation strength
-    #     tol=1e-3 # ||∇J||<tol
-    # )
+    # clf = linear_model.SGDClassifier(loss="log_loss", penalty="elasticnet")
+    clf = linear_model.LogisticRegression(
+        solver='saga', 
+        penalty='elasticnet', 
+        l1_ratio=0.15, 
+        max_iter=500, # does what it says on the box
+        C=10, # inverse regularisation strength
+        tol=1e-3 # ||∇J||<tol
+    )
     clf = clf.fit(data, labels['smokingstatus'])
     
     # ------------------------- Regression Models -------------------------
@@ -64,8 +64,7 @@ def main():
     # predictions = clf.predict(data)
     probabilities = clf.predict_proba(data)
     
-    classification_metrics(probabilities=probabilities, labels=labels)
+    log_regression_metrics(probabilities=probabilities, labels=labels)
 
-    
-    
+
 main()

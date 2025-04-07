@@ -30,7 +30,7 @@ def load_data(filename, dtype, skip_header=1, usecols=None):
     return data
 
 
-def plot_roc_space(roc_curves=[], roc_points=[]):
+def plot_roc_space(roc_curves=[], roc_points=[], title=None):
     plt.figure(figsize=(6, 6))
     for curve in roc_curves:
         fpr, tpr, desc = curve
@@ -48,11 +48,10 @@ def plot_roc_space(roc_curves=[], roc_points=[]):
     plt.ylim([0.0, 1.01])
     plt.xlabel('False Positive Rate')
     plt.ylabel('True Positive Rate')
-    plt.title('Receiver Operating Characteristic (ROC) Curve')
+    plt.title(title if title else 'Receiver Operating Characteristic (ROC) Curve')
     plt.legend(loc='lower right')
     plt.grid()
-    plt.show()
-
+    
 
 def plot_boxplot(predictions, labels):
     plt.boxplot(
@@ -71,8 +70,6 @@ def plot_boxplot(predictions, labels):
     
     plt.yticks(rotation=90, va='center')
     
-    plt.show()
-
 
 def plot_confusion_matrix(cm, labels=[POS_CLASS, NEG_CLASS], normalise=False):
     if normalise:
@@ -82,24 +79,21 @@ def plot_confusion_matrix(cm, labels=[POS_CLASS, NEG_CLASS], normalise=False):
     plt.title('Confusion Matrix')
     plt.yticks(rotation=90, va='center')
     
-    plt.show()
 
-
-def calc_roc_metrics(y_true, y_score):
-    fpr, tpr, thresholds = roc_curve(y_true, y_score, pos_label=POS_CLASS)
+def calc_roc_metrics(y_true, y_score, pos_label=None):
+    fpr, tpr, thresholds = roc_curve(y_true, y_score, pos_label=pos_label)
     auc = roc_auc_score(y_true, y_score)
     J = np.argmax(tpr - fpr) # best classifier calculated using Youden's J statistic 
     threshold = thresholds[J]
+    
+    return fpr, tpr, auc, J, threshold
     
     
 def regression_metrics(predictions, labels):
     mask = (labels['smokingstatus'] == NEG_CLASS) | (labels['smokingstatus'] == POS_CLASS)
     y_true, y_score = labels['smokingstatus'][mask], predictions[mask]
 
-    fpr, tpr, thresholds = roc_curve(y_true, y_score, pos_label=POS_CLASS)
-    auc = roc_auc_score(y_true, y_score)
-    J = np.argmax(tpr - fpr) # best classifier calculated using Youden's J statistic 
-    threshold = thresholds[J] 
+    fpr, tpr, auc, J, threshold = calc_roc_metrics(y_true=y_true, y_score=y_score, pos_label=POS_CLASS)
     
     y_pred = np.where(y_score >= threshold, POS_CLASS, NEG_CLASS)
     cm = confusion_matrix(y_true, y_pred, labels=[POS_CLASS, NEG_CLASS])
@@ -111,7 +105,7 @@ def regression_metrics(predictions, labels):
     plot_confusion_matrix(cm, POS_CLASS, NEG_CLASS, normalise=True)
     
     
-def logisitic_regression_metrics(probabilities, labels):
+def log_regression_metrics(probabilities, labels):
     """ code adapted from: https://scikit-learn.org/stable/auto_examples/model_selection/plot_roc.html """
     
     lb = LabelBinarizer().fit(labels['smokingstatus'])
@@ -123,28 +117,42 @@ def logisitic_regression_metrics(probabilities, labels):
     cm = confusion_matrix(labels['smokingstatus'], predictions)
     plot_confusion_matrix(cm, labels=[SrSsLabel.NEVER, SrSsLabel.EX, SrSsLabel.CURRENT], normalise=True)
     
-    # one-vs-all roc curves
+    plt.show()
+    
+    # one-vs-rest roc curves
     curves, points = [], []
-    for class_of_interest in [getattr(SrSsLabel, f.name) for f in fields(SrSsLabel)]:
+    for class_of_interest in [SrSsLabel.NEVER, SrSsLabel.EX, SrSsLabel.CURRENT]:
         class_id = np.flatnonzero(lb.classes_ == class_of_interest)[0]
         y_true, y_prob = one_hot_labels[:,class_id], probabilities[:,class_id]
         
-        fpr, tpr, thresholds = roc_curve(y_true, y_prob)
-        auc = roc_auc_score(y_true, y_prob)
-        J = np.argmax(tpr - fpr) # best classifier calculated using Youden's J statistic 
-        threshold = thresholds[J] 
-        
-        curves.append((fpr, tpr, f'{class_of_interest}-vs-Rest (AUC={auc:.3f})'))
+        fpr, tpr, auc, J, threshold = calc_roc_metrics(y_true=y_true, y_score=y_prob)
+
+        curves.append((fpr, tpr, f'{class_of_interest}-vs-Rest (AUC={auc:.3f}, t={threshold:.2f})'))
         points.append((fpr[J], tpr[J], None))
     
-    plot_roc_space(roc_curves=curves, roc_points=points)
+    plot_roc_space(
+        roc_curves=curves, 
+        roc_points=points,
+        title='One-vs-Rest Receiver Operating Characteristic (ROC) Curves',
+    )
     
-    # # micro-averaged roc curve
-    # fpr, tpr, auc, J, threshold = calc_roc_metrics(
-    #     y_true=one_hot_labels.ravel(), 
-    #     y_score=probabilities.ravel()
-    # )
-    # plot_roc_space(roc_curves=[(fpr, tpr, f'Micro-Averaged OvR (AUC={auc:.3f})')], roc_points=[fpr[J], tpr[J], None])
+    plt.show()
+    
+    # micro-averaged roc curve
+    fpr, tpr, auc, J, threshold = calc_roc_metrics(
+        y_true=one_hot_labels.ravel(), 
+        y_score=probabilities.ravel(),
+    )
+    plot_roc_space(
+        roc_curves=[(fpr, tpr, f'Micro-Averaged OvR (AUC={auc:.3f}, t={threshold:.2f})')], 
+        roc_points=[(fpr[J], tpr[J], None)],
+        title='Micro-Averaged Receiver Operating Characteristic (ROC) Curve',
+    )
+    
+    # macro-averaged roc curve
+    
+    
+    plt.show()
 
     
     
