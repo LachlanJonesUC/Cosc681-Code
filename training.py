@@ -1,6 +1,6 @@
 import numpy as np
 from sklearn import linear_model
-from sklearn.model_selection import cross_val_score
+from sklearn.model_selection import cross_val_score, StratifiedKFold
 from utils import load_data, log_regression_metrics
 
 def main():
@@ -24,7 +24,7 @@ def main():
     #     ],
     # )
     
-    labels = load_data(
+    training_labels = load_data(
         filename='Data/AAA_EWAS/labels.csv',
         dtype=[
             ('DNAmPACKYRS', np.float32),
@@ -34,7 +34,7 @@ def main():
         usecols=(1, 10, 11)
     )
 
-    data = load_data(
+    training_data = load_data(
         filename='Data/AAA_EWAS/data.csv',
         dtype=np.float32,
     )
@@ -53,7 +53,7 @@ def main():
     
     # print(np.sum(clf.coef_[0] > 2))
     
-    # clf = clf.fit(data, labels['smokingstatus'])
+    clf = clf.fit(training_data, training_labels['smokingstatus'])
     
     # ------------------------- Regression Models -------------------------
     
@@ -65,7 +65,8 @@ def main():
     
     # ------------------------- Tuning -------------------------
     
-    scores = cross_val_score(clf, data, labels['smokingstatus'], cv=10, scoring='neg_log_loss')
+    cv = StratifiedKFold(n_splits=10, shuffle=True, random_state=42)
+    scores = cross_val_score(clf, training_data, training_labels['smokingstatus'], cv=cv, scoring='neg_log_loss')
     print(scores)
     print(f'{scores.mean():.2f} mean with a standard deviation of {scores.std():.2f}')
     
