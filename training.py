@@ -1,5 +1,6 @@
 import numpy as np
 from sklearn import linear_model
+from sklearn.model_selection import cross_val_score
 from utils import load_data, log_regression_metrics
 
 def main():
@@ -45,11 +46,14 @@ def main():
         solver='saga', 
         penalty='elasticnet', 
         l1_ratio=0.15, 
-        max_iter=500, # does what it says on the box
-        C=10, # inverse regularisation strength
-        tol=1e-3 # ||∇J||<tol
+        max_iter=1000, # does what it says on the box
+        C=0.5, # inverse regularisation strength
+        tol=1e-4 # ||∇J||<tol
     )
-    clf = clf.fit(data, labels['smokingstatus'])
+    
+    # print(np.sum(clf.coef_[0] > 2))
+    
+    # clf = clf.fit(data, labels['smokingstatus'])
     
     # ------------------------- Regression Models -------------------------
     
@@ -59,12 +63,19 @@ def main():
     # clf = clf.fit(data, labels['SRPackyears'].astype(float))
     # # clf = clf.fit(data, labels['DNAmPACKYRS'].astype(float))
     
+    # ------------------------- Tuning -------------------------
+    
+    scores = cross_val_score(clf, data, labels['smokingstatus'], cv=10, scoring='neg_log_loss')
+    print(scores)
+    print(f'{scores.mean():.2f} mean with a standard deviation of {scores.std():.2f}')
+    
     # ------------------------- Prediction -------------------------
     
     # predictions = clf.predict(data)
-    probabilities = clf.predict_proba(data)
     
-    log_regression_metrics(probabilities=probabilities, labels=labels)
+    # probabilities = clf.predict_proba(data)
+
+    # log_regression_metrics(probabilities=probabilities, labels=labels)
 
 
 main()

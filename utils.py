@@ -3,6 +3,7 @@ import numpy as np
 from sklearn.metrics import accuracy_score, confusion_matrix, roc_curve, roc_auc_score, RocCurveDisplay, ConfusionMatrixDisplay
 from sklearn.preprocessing import LabelBinarizer
 import matplotlib.pyplot as plt
+import itertools
 
 
 @dataclass(frozen=True)
@@ -11,6 +12,8 @@ class SrSsLabel:
     EX: str = '2_Ex Smoker'
     CURRENT: str = '3_Current Smoker'
     
+CLASS_LIST = [SrSsLabel.NEVER, SrSsLabel.EX, SrSsLabel.CURRENT]
+NUM_CLASSES = len(CLASS_LIST)
     
 POS_CLASS = SrSsLabel.CURRENT
 NEG_CLASS = SrSsLabel.NEVER
@@ -53,19 +56,20 @@ def plot_roc_space(roc_curves=[], roc_points=[], title=None):
     plt.grid()
     
 
-def plot_boxplot(predictions, labels):
+def plot_boxplot(predictions, labels, title=None, xlabel=None):
+    plt.figure()
     plt.boxplot(
         [
             predictions[labels['smokingstatus'] == SrSsLabel.NEVER], 
             predictions[labels['smokingstatus'] == SrSsLabel.EX], 
             predictions[labels['smokingstatus'] == SrSsLabel.CURRENT]
         ],
-        tick_labels=[SrSsLabel.NEVER, SrSsLabel.EX, SrSsLabel.CURRENT],
+        tick_labels=CLASS_LIST,
         vert=False,
     )
 
-    plt.title('Boxplot')
-    plt.xlabel('DNAm Pack-Years')
+    plt.title(title if title else 'Boxplot')
+    plt.xlabel(xlabel if xlabel else 'DNAm Pack-Years')
     plt.ylabel('Smoking Status')
     
     plt.yticks(rotation=90, va='center')
@@ -89,70 +93,115 @@ def calc_roc_metrics(y_true, y_score, pos_label=None):
     return fpr, tpr, auc, J, threshold
     
     
-def regression_metrics(predictions, labels):
-    mask = (labels['smokingstatus'] == NEG_CLASS) | (labels['smokingstatus'] == POS_CLASS)
+# def regression_metrics(predictions, labels):
+#     mask = (labels['smokingstatus'] == NEG_CLASS) | (labels['smokingstatus'] == POS_CLASS)
+#     y_true, y_score = labels['smokingstatus'][mask], predictions[mask]
+
+#     fpr, tpr, auc, J, threshold = calc_roc_metrics(y_true=y_true, y_score=y_score, pos_label=POS_CLASS)
+    
+#     y_pred = np.where(y_score >= threshold, POS_CLASS, NEG_CLASS)
+#     cm = confusion_matrix(y_true, y_pred, labels=[POS_CLASS, NEG_CLASS])
+
+#     print(f'AUC: {auc}')
+#     print(f'Threshold value: {threshold}')
+#     plot_roc_space(roc_curves=[(fpr, tpr)], roc_points=[(fpr[J], tpr[J], 'Optimal classifier')])
+#     plot_boxplot(predictions, labels)
+#     plot_confusion_matrix(cm, POS_CLASS, NEG_CLASS, normalise=True)
+
+def one_vs_one_roc(predictions, labels, p, n):
+    mask = (labels['smokingstatus'] == p) | (labels['smokingstatus'] == n)
     y_true, y_score = labels['smokingstatus'][mask], predictions[mask]
 
-    fpr, tpr, auc, J, threshold = calc_roc_metrics(y_true=y_true, y_score=y_score, pos_label=POS_CLASS)
+    fpr, tpr, auc, J, threshold = calc_roc_metrics(y_true=y_true, y_score=y_score, pos_label=p)
     
-    y_pred = np.where(y_score >= threshold, POS_CLASS, NEG_CLASS)
-    cm = confusion_matrix(y_true, y_pred, labels=[POS_CLASS, NEG_CLASS])
-
-    print(f'AUC: {auc}')
-    print(f'Threshold value: {threshold}')
-    plot_roc_space(roc_cuvres=[(fpr, tpr)], roc_points=[(fpr[J], tpr[J], 'Optimal classifier')])
-    plot_boxplot(predictions, labels)
-    plot_confusion_matrix(cm, POS_CLASS, NEG_CLASS, normalise=True)
+    plot_roc_space(
+        roc_curves=[(fpr, tpr, f'ROC curve (AUC={auc:.3f}, t={threshold:.3f})')], 
+        roc_points=[(fpr[J], tpr[J], 'Optimal classifier')],
+        title=f'{n} vs {p} ROC Curve'
+    )
+    
+    return (fpr, tpr, f'{n} vs {p} (AUC={auc:.3f})'), (fpr[J], tpr[J], None)
     
     
-def log_regression_metrics(probabilities, labels):
+def log_regression_metrics(probabilities, labels, ovr=False):
     """ code adapted from: https://scikit-learn.org/stable/auto_examples/model_selection/plot_roc.html """
     
     lb = LabelBinarizer().fit(labels['smokingstatus'])
     one_hot_labels = lb.transform(labels['smokingstatus'])
     
     one_hot_predictions = (probabilities == probabilities.max(axis=1, keepdims=True)).astype(int)
-    predictions = lb.inverse_transform(one_hot_predictions)
+    class_predictions = lb.inverse_transform(one_hot_predictions)
     
-    cm = confusion_matrix(labels['smokingstatus'], predictions)
-    plot_confusion_matrix(cm, labels=[SrSsLabel.NEVER, SrSsLabel.EX, SrSsLabel.CURRENT], normalise=True)
+    cm = confusion_matrix(labels['smokingstatus'], class_predictions)
+    plot_confusion_matrix(cm, labels=lb.classes_, normalise=True)
     
     plt.show()
     
-    # one-vs-rest roc curves
-    curves, points = [], []
-    for class_of_interest in [SrSsLabel.NEVER, SrSsLabel.EX, SrSsLabel.CURRENT]:
-        class_id = np.flatnonzero(lb.classes_ == class_of_interest)[0]
-        y_true, y_prob = one_hot_labels[:,class_id], probabilities[:,class_id]
-        
-        fpr, tpr, auc, J, threshold = calc_roc_metrics(y_true=y_true, y_score=y_prob)
+    if ovr:
+        # target class one-vs-rest roc curves
+        curves, points = [], []
+        for i, n in enumerate(lb.classes_):
+            y_true, y_prob = one_hot_labels[:,i], probabilities[:,i]
+            
+            fpr, tpr, auc, J, threshold = calc_roc_metrics(y_true=y_true, y_score=y_prob)
 
-        curves.append((fpr, tpr, f'{class_of_interest}-vs-Rest (AUC={auc:.3f}, t={threshold:.2f})'))
-        points.append((fpr[J], tpr[J], None))
+            curves.append((fpr, tpr, f'{n}-vs-Rest (AUC={auc:.3f}, t={threshold:.2f})'))
+            points.append((fpr[J], tpr[J], None))
+        
+        plot_roc_space(
+            roc_curves=curves, 
+            roc_points=points,
+            title='One-vs-Rest Receiver Operating Characteristic (ROC) Curves',
+        )
+            
+        # micro-averaged one-vs-rest roc curve
+        fpr, tpr, auc, J, threshold = calc_roc_metrics(
+            y_true=one_hot_labels.ravel(), 
+            y_score=probabilities.ravel(),
+        )
+        plot_roc_space(
+            roc_curves=[(fpr, tpr, f'Micro-Averaged OvR (AUC={auc:.3f})')], 
+            roc_points=[],
+            title='Micro-Averaged Receiver Operating Characteristic (ROC) Curve',
+        )
+            
+        # macro-averaged one-vs-rest roc curve
+        macro_fpr = np.linspace(0.0, 1.0, 1000) # generating a set of fpr values    
+        macro_tpr = np.zeros_like(macro_fpr) # working array for averaged tpr values
+        for i in range(3):
+            macro_tpr += np.interp(macro_fpr, curves[i][0], curves[i][1]) # for each class, aggregate the interpolated tpr values for these fpr values
+        macro_tpr /= 3
+        auc = roc_auc_score(y_true, y_prob, multi_class="ovr", average="macro")
+        
+        plot_roc_space(
+            roc_curves=[(macro_fpr, macro_tpr, f'Macro-Averaged OvR (AUC={auc:.3f})')],
+            roc_points=[],
+            title='Macro-Averaged Receiver Operating Characteristic (ROC) Curve',
+        )
     
-    plot_roc_space(
-        roc_curves=curves, 
-        roc_points=points,
-        title='One-vs-Rest Receiver Operating Characteristic (ROC) Curves',
-    )
-    
+        plt.show()
+
+    curves, points = [], []
+    for n_index, p_index in itertools.combinations(range(3), 2):
+        n_class, p_class = lb.classes_[n_index], lb.classes_[p_index]
+        curve, point = one_vs_one_roc(predictions=probabilities[:,p_index], labels=labels, p=p_class, n=n_class)
+        curves.append(curve)
+        points.append(point)
+    plot_roc_space(roc_curves=curves, roc_points=points)
+
     plt.show()
     
-    # micro-averaged roc curve
-    fpr, tpr, auc, J, threshold = calc_roc_metrics(
-        y_true=one_hot_labels.ravel(), 
-        y_score=probabilities.ravel(),
-    )
-    plot_roc_space(
-        roc_curves=[(fpr, tpr, f'Micro-Averaged OvR (AUC={auc:.3f}, t={threshold:.2f})')], 
-        roc_points=[(fpr[J], tpr[J], None)],
-        title='Micro-Averaged Receiver Operating Characteristic (ROC) Curve',
-    )
-    
-    # macro-averaged roc curve
-    
-    
+    for i, n in enumerate(lb.classes_):
+        plot_boxplot(
+            predictions=probabilities[:,i], 
+            labels=labels,
+            title=f'{n} Probability Boxplot',
+            xlabel='Probability'
+        )
     plt.show()
+        
+    
+
 
     
     

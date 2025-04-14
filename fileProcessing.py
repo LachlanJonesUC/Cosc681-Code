@@ -28,9 +28,7 @@ def cpg_filter(input_filename, output_filename, filter_sites, header_lines):
             
         sites = {site: i for i, site in enumerate(_.split(',')[1] for _ in sites_file)}
         lines = (_.split(',') for _ in infile)
-        # filtered_lines = []
         for line in tqdm(lines, desc='Filtering lines'):
-            # if line[0] in sites or line[0] == 'DNAmPACKYRS' or line[0] == 'SRSmokingStatus':
             if line[0] in sites:
                 filtered_lines.append(line)
         filtered_lines.sort(key=lambda line: sites.get(line[0], -1))
