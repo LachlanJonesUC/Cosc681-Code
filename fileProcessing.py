@@ -38,6 +38,7 @@ def cpg_filter(input_filename, output_filename, filter_sites, header_lines):
         print('Missed filter CpG sites:')
         missed_sites = set(sites.keys()) - set(line[0] for line in filtered_lines)
         print(missed_sites)
+        print(len(missed_sites))
 
 
 def csv_transposer(input_filename, output_filename):
@@ -64,7 +65,7 @@ def split_data_labels(input_filename, data_filename, label_filename, split_col):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='DNAm data file preperation scripts')
     
-    parser.add_argument('-d', '--data-folder', help='Optional folder path to data files location', default=None)
+    parser.add_argument('-d', '--data-folder', help='Optional: folder path to data files location', default=None)
     
     subparsers = parser.add_subparsers(dest='function', required=True)
     

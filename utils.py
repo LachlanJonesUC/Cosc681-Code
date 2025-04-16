@@ -11,7 +11,10 @@ class SrSsLabel:
     NEVER: str = '1_Never Smoked'
     EX: str = '2_Ex Smoker'
     CURRENT: str = '3_Current Smoker'
-    
+
+label_map = {'NeverSmoked': SrSsLabel.NEVER, 'ExSmoker': SrSsLabel.EX, 'CurrentSmoker': SrSsLabel.CURRENT}
+SrSsMap = np.vectorize(lambda x: label_map.get(x, x))
+
 CLASS_LIST = [SrSsLabel.NEVER, SrSsLabel.EX, SrSsLabel.CURRENT]
 NUM_CLASSES = len(CLASS_LIST)
     

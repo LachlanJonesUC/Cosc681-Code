@@ -1,6 +1,6 @@
 import numpy as np
 from sklearn import linear_model
-from sklearn.model_selection import cross_val_score, StratifiedKFold
+from sklearn.model_selection import cross_val_score, cross_validate, StratifiedKFold
 from utils import load_data, log_regression_metrics
 
 def main():
