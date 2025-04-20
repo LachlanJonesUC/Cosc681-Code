@@ -1,7 +1,7 @@
 import numpy as np
 from sklearn import linear_model
-from sklearn.model_selection import cross_val_score, cross_validate, StratifiedKFold
-from utils import load_data, log_regression_metrics
+from sklearn.model_selection import cross_val_score, cross_validate, StratifiedKFold, GridSearchCV
+from utils import load_data, log_regression_metrics, SrSsMap
 
 def main():
     print("loading data")
@@ -24,7 +24,7 @@ def main():
     #     ],
     # )
     
-    training_labels = load_data(
+    cohort_1_labels = load_data(
         filename='Data/AAA_EWAS/labels.csv',
         dtype=[
             ('DNAmPACKYRS', np.float32),
@@ -34,26 +34,45 @@ def main():
         usecols=(1, 10, 11)
     )
 
-    training_data = load_data(
+    cohort_1_data = load_data(
         filename='Data/AAA_EWAS/data.csv',
+        dtype=np.float32,
+    )
+    
+    cohort_2_labels = load_data(
+        filename='Data/EPIC_450k/labels.csv',
+        dtype=[
+            ('DNAmPACKYRS', np.float32),
+            ('smokingstatus', 'U20'),
+            ('SRPackyears', np.float32)
+        ],
+        usecols=(0, 3, 1)
+    )
+    cohort_2_labels['smokingstatus'] = SrSsMap(cohort_2_labels['smokingstatus'])
+        
+    cohort_2_data = load_data(
+        filename='Data/EPIC_450k/data.csv',
         dtype=np.float32,
     )
 
     print("training")
     # ------------------------- Classification Models -------------------------
+    
     # clf = linear_model.SGDClassifier(loss="log_loss", penalty="elasticnet")
+    
     clf = linear_model.LogisticRegression(
         solver='saga', 
         penalty='elasticnet', 
         l1_ratio=0.15, 
-        max_iter=1000, # does what it says on the box
-        C=0.5, # inverse regularisation strength
-        tol=1e-4 # ||∇J||<tol
+        max_iter=500, # does what it says on the box
+        C=10, # inverse regularisation strength
+        tol=1e-3 # ||∇J||<tol
     )
+    
     
     # print(np.sum(clf.coef_[0] > 2))
     
-    clf = clf.fit(training_data, training_labels['smokingstatus'])
+    clf = clf.fit(cohort_2_data, cohort_2_labels['smokingstatus'])
     
     # ------------------------- Regression Models -------------------------
     
@@ -65,18 +84,52 @@ def main():
     
     # ------------------------- Tuning -------------------------
     
-    cv = StratifiedKFold(n_splits=10, shuffle=True, random_state=42)
-    scores = cross_val_score(clf, training_data, training_labels['smokingstatus'], cv=cv, scoring='neg_log_loss')
-    print(scores)
-    print(f'{scores.mean():.2f} mean with a standard deviation of {scores.std():.2f}')
+    # param_grid  = {
+    #     'C': [0.01, 0.1, 0.5, 1, 5, 10],
+    #     'l1_ratio': [0.0, 0.15, 0.5, 0.85, 1.0]
+    # }
+    
+    # clf = linear_model.LogisticRegression(
+    #     solver='saga', 
+    #     penalty='elasticnet', 
+    #     max_iter=1000,
+    #     tol=1e-3
+    # )
+    
+    # cv = StratifiedKFold(n_splits=10, shuffle=True, random_state=42)
+    
+    # # scores = cross_val_score(clf, cohort_2_data, cohort_2_labels['smokingstatus'], cv=cv, scoring='neg_log_loss')
+    # # print(scores)
+    # # print(f'{scores.mean():.2f} mean with a standard deviation of {scores.std():.2f}')
+    
+    # grid_search = GridSearchCV(
+    #     estimator=clf,
+    #     param_grid=param_grid,
+    #     cv=cv,
+    #     # scoring='neg_log_loss',
+    #     scoring='f1_macro',
+    #     n_jobs=-1,
+    #     verbose=2,
+    # )
+    
+    # grid_search.fit(cohort_2_data, cohort_2_labels['smokingstatus'])
+    
+    # print(f'Best parameters: {grid_search.best_params_}')
+    # print(f'Best neg_log_loss score: {grid_search.best_score_}')
+    
+    # import pandas as pd
+
+    # cvres = pd.DataFrame(grid_search.cv_results_)
+    # print(cvres[['params', 'mean_test_score', 'std_test_score']])
+    
+    # best_clf = grid_search.best_estimator_
+    # print(best_clf.coef_)
     
     # ------------------------- Prediction -------------------------
-    
-    # predictions = clf.predict(data)
-    
-    # probabilities = clf.predict_proba(data)
+        
+    probabilities = clf.predict_proba(cohort_1_data)
 
-    # log_regression_metrics(probabilities=probabilities, labels=labels)
+    log_regression_metrics(probabilities=probabilities, labels=cohort_1_labels)
 
 
 main()

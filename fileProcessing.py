@@ -39,7 +39,7 @@ def cpg_filter(input_filename, output_filename, filter_sites, header_lines):
         missed_sites = set(sites.keys()) - set(line[0] for line in filtered_lines)
         print(missed_sites)
         print(len(missed_sites))
-
+        
 
 def csv_transposer(input_filename, output_filename):
     transpose = Transpose(

@@ -1,7 +1,7 @@
 import numpy as np
 import matplotlib.pyplot as plt
 from sklearn.metrics import accuracy_score, confusion_matrix, roc_curve, roc_auc_score
-from utils import load_data, regression_metrics
+from utils import load_data
 
 def main():
     data = load_data(
@@ -22,7 +22,6 @@ def main():
     )
 
     DNAmPkyrs = np.matmul(data, coefficients)
-    regression_metrics(predictions=DNAmPkyrs, labels=labels)
 
 
 main()

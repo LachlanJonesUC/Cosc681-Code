@@ -137,9 +137,7 @@ def log_regression_metrics(probabilities, labels, ovr=False):
     
     cm = confusion_matrix(labels['smokingstatus'], class_predictions)
     plot_confusion_matrix(cm, labels=lb.classes_, normalise=True)
-    
-    plt.show()
-    
+        
     if ovr:
         # target class one-vs-rest roc curves
         curves, points = [], []
@@ -174,7 +172,7 @@ def log_regression_metrics(probabilities, labels, ovr=False):
         for i in range(3):
             macro_tpr += np.interp(macro_fpr, curves[i][0], curves[i][1]) # for each class, aggregate the interpolated tpr values for these fpr values
         macro_tpr /= 3
-        auc = roc_auc_score(y_true, y_prob, multi_class="ovr", average="macro")
+        auc = roc_auc_score(one_hot_labels, probabilities, multi_class="ovr", average="macro")
         
         plot_roc_space(
             roc_curves=[(macro_fpr, macro_tpr, f'Macro-Averaged OvR (AUC={auc:.3f})')],
@@ -187,9 +185,18 @@ def log_regression_metrics(probabilities, labels, ovr=False):
     curves, points = [], []
     for n_index, p_index in itertools.combinations(range(3), 2):
         n_class, p_class = lb.classes_[n_index], lb.classes_[p_index]
-        curve, point = one_vs_one_roc(predictions=probabilities[:,p_index], labels=labels, p=p_class, n=n_class)
-        curves.append(curve)
-        points.append(point)
+        curve_1, point_1 = one_vs_one_roc(predictions=probabilities[:,p_index], labels=labels, p=p_class, n=n_class)
+        curve_2, point_2 = one_vs_one_roc(predictions=probabilities[:,n_index], labels=labels, p=n_class, n=p_class)
+
+        # Interpolate TPRs to common FPR grid
+        fpr_grid = np.linspace(0, 1, 1000)
+        mean_tpr = (
+            np.interp(fpr_grid, curve_1[0], curve_1[1]) +
+            np.interp(fpr_grid, curve_2[0], curve_2[1])
+        ) / 2
+
+        curves.append((fpr_grid, mean_tpr, f'{p_class} vs {n_class}'))
+
     plot_roc_space(roc_curves=curves, roc_points=points)
 
     plt.show()
