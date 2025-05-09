@@ -1,6 +1,6 @@
 from dataclasses import dataclass, fields
 import numpy as np
-from sklearn.metrics import accuracy_score, confusion_matrix, roc_curve, roc_auc_score, RocCurveDisplay, ConfusionMatrixDisplay
+from sklearn.metrics import accuracy_score, auc, confusion_matrix, roc_curve, RocCurveDisplay, ConfusionMatrixDisplay
 from sklearn.preprocessing import LabelBinarizer
 import matplotlib.pyplot as plt
 import itertools
@@ -89,41 +89,26 @@ def plot_confusion_matrix(cm, labels=[POS_CLASS, NEG_CLASS], normalise=False):
 
 def calc_roc_metrics(y_true, y_score, pos_label=None):
     fpr, tpr, thresholds = roc_curve(y_true, y_score, pos_label=pos_label)
-    auc = roc_auc_score(y_true, y_score)
+    auc_score = auc(fpr, tpr)
     J = np.argmax(tpr - fpr) # best classifier calculated using Youden's J statistic 
     threshold = thresholds[J]
     
-    return fpr, tpr, auc, J, threshold
+    return fpr, tpr, auc_score, J, threshold
     
-    
-# def regression_metrics(predictions, labels):
-#     mask = (labels['smokingstatus'] == NEG_CLASS) | (labels['smokingstatus'] == POS_CLASS)
-#     y_true, y_score = labels['smokingstatus'][mask], predictions[mask]
-
-#     fpr, tpr, auc, J, threshold = calc_roc_metrics(y_true=y_true, y_score=y_score, pos_label=POS_CLASS)
-    
-#     y_pred = np.where(y_score >= threshold, POS_CLASS, NEG_CLASS)
-#     cm = confusion_matrix(y_true, y_pred, labels=[POS_CLASS, NEG_CLASS])
-
-#     print(f'AUC: {auc}')
-#     print(f'Threshold value: {threshold}')
-#     plot_roc_space(roc_curves=[(fpr, tpr)], roc_points=[(fpr[J], tpr[J], 'Optimal classifier')])
-#     plot_boxplot(predictions, labels)
-#     plot_confusion_matrix(cm, POS_CLASS, NEG_CLASS, normalise=True)
 
 def one_vs_one_roc(predictions, labels, p, n):
     mask = (labels['smokingstatus'] == p) | (labels['smokingstatus'] == n)
     y_true, y_score = labels['smokingstatus'][mask], predictions[mask]
 
-    fpr, tpr, auc, J, threshold = calc_roc_metrics(y_true=y_true, y_score=y_score, pos_label=p)
+    fpr, tpr, auc_score, J, threshold = calc_roc_metrics(y_true=y_true, y_score=y_score, pos_label=p)
     
     plot_roc_space(
-        roc_curves=[(fpr, tpr, f'ROC curve (AUC={auc:.3f}, t={threshold:.3f})')], 
-        roc_points=[(fpr[J], tpr[J], 'Optimal classifier')],
-        title=f'{n} vs {p} ROC Curve'
+        roc_curves=[(fpr, tpr, f'ROC curve (AUC={auc_score:.3f}, t={threshold:.3f})')], 
+        roc_points=[(fpr[J], tpr[J], f'Optimal classifier ({fpr[J]:.3f}, {tpr[J]:.3f})')],
+        title=f'n={n} vs p={p} ROC Curve'
     )
     
-    return (fpr, tpr, f'{n} vs {p} (AUC={auc:.3f})'), (fpr[J], tpr[J], None)
+    return (fpr, tpr, f'{n} vs {p} (AUC={auc_score:.3f})'), (fpr[J], tpr[J], None)
     
     
 def log_regression_metrics(probabilities, labels, ovr=False):
@@ -144,9 +129,9 @@ def log_regression_metrics(probabilities, labels, ovr=False):
         for i, n in enumerate(lb.classes_):
             y_true, y_prob = one_hot_labels[:,i], probabilities[:,i]
             
-            fpr, tpr, auc, J, threshold = calc_roc_metrics(y_true=y_true, y_score=y_prob)
+            fpr, tpr, auc_score, J, threshold = calc_roc_metrics(y_true=y_true, y_score=y_prob)
 
-            curves.append((fpr, tpr, f'{n}-vs-Rest (AUC={auc:.3f}, t={threshold:.2f})'))
+            curves.append((fpr, tpr, f'{n}-vs-Rest (AUC={auc_score:.3f}, t={threshold:.2f})'))
             points.append((fpr[J], tpr[J], None))
         
         plot_roc_space(
@@ -156,12 +141,12 @@ def log_regression_metrics(probabilities, labels, ovr=False):
         )
             
         # micro-averaged one-vs-rest roc curve
-        fpr, tpr, auc, J, threshold = calc_roc_metrics(
+        fpr, tpr, auc_score, J, threshold = calc_roc_metrics(
             y_true=one_hot_labels.ravel(), 
             y_score=probabilities.ravel(),
         )
         plot_roc_space(
-            roc_curves=[(fpr, tpr, f'Micro-Averaged OvR (AUC={auc:.3f})')], 
+            roc_curves=[(fpr, tpr, f'Micro-Averaged OvR (AUC={auc_score:.3f})')], 
             roc_points=[],
             title='Micro-Averaged Receiver Operating Characteristic (ROC) Curve',
         )
@@ -172,10 +157,10 @@ def log_regression_metrics(probabilities, labels, ovr=False):
         for i in range(3):
             macro_tpr += np.interp(macro_fpr, curves[i][0], curves[i][1]) # for each class, aggregate the interpolated tpr values for these fpr values
         macro_tpr /= 3
-        auc = roc_auc_score(one_hot_labels, probabilities, multi_class="ovr", average="macro")
+        auc_score = auc(macro_fpr, macro_tpr)
         
         plot_roc_space(
-            roc_curves=[(macro_fpr, macro_tpr, f'Macro-Averaged OvR (AUC={auc:.3f})')],
+            roc_curves=[(macro_fpr, macro_tpr, f'Macro-Averaged OvR (AUC={auc_score:.3f})')],
             roc_points=[],
             title='Macro-Averaged Receiver Operating Characteristic (ROC) Curve',
         )
@@ -185,17 +170,20 @@ def log_regression_metrics(probabilities, labels, ovr=False):
     curves, points = [], []
     for n_index, p_index in itertools.combinations(range(3), 2):
         n_class, p_class = lb.classes_[n_index], lb.classes_[p_index]
-        curve_1, point_1 = one_vs_one_roc(predictions=probabilities[:,p_index], labels=labels, p=p_class, n=n_class)
-        curve_2, point_2 = one_vs_one_roc(predictions=probabilities[:,n_index], labels=labels, p=n_class, n=p_class)
+        curve_1, _ = one_vs_one_roc(predictions=probabilities[:,p_index], labels=labels, p=p_class, n=n_class)
+        curve_2, _ = one_vs_one_roc(predictions=probabilities[:,n_index], labels=labels, p=n_class, n=p_class)
 
         # Interpolate TPRs to common FPR grid
-        fpr_grid = np.linspace(0, 1, 1000)
-        mean_tpr = (
-            np.interp(fpr_grid, curve_1[0], curve_1[1]) +
-            np.interp(fpr_grid, curve_2[0], curve_2[1])
+        macro_fpr = np.linspace(0, 1, 1000)
+        macro_tpr = (
+            np.interp(macro_fpr, curve_1[0], curve_1[1]) +
+            np.interp(macro_fpr, curve_2[0], curve_2[1])
         ) / 2
-
-        curves.append((fpr_grid, mean_tpr, f'{p_class} vs {n_class}'))
+        auc_score = auc(macro_fpr, macro_tpr)
+        J = np.argmax(macro_tpr - macro_fpr)
+        
+        curves.append((macro_fpr, macro_tpr, f'{p_class} vs {n_class} AUC={auc_score:.3f}'))
+        points.append((macro_fpr[J], macro_tpr[J], None))
 
     plot_roc_space(roc_curves=curves, roc_points=points)
 
@@ -209,9 +197,3 @@ def log_regression_metrics(probabilities, labels, ovr=False):
             xlabel='Probability'
         )
     plt.show()
-        
-    
-
-
-    
-    

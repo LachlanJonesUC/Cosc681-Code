@@ -1,10 +1,10 @@
 import numpy as np
 from sklearn import linear_model
-from sklearn.model_selection import cross_val_score, cross_validate, StratifiedKFold, GridSearchCV
+from sklearn.model_selection import train_test_split, cross_val_score, cross_validate, StratifiedKFold, GridSearchCV
 from utils import load_data, log_regression_metrics, SrSsMap
 
 
-def load_data():
+def initialise_datasets():
     print("loading data")
     # labels = load_data(
     #     filename='Data/AAA_EWAS/labels.csv',
@@ -59,31 +59,30 @@ def load_data():
     return cohort_1_data, cohort_1_labels, cohort_2_data, cohort_2_labels
 
 
-def run_cross_validation(data, labels): 
+def run_cross_validation(clf, data, labels): 
     print("hyperparameter tuning")
     
-    # param_grid  = {
-    #     'C': [0.01, 0.1, 0.5, 1, 5, 10],
-    #     'l1_ratio': [0.0, 0.15, 0.5, 0.85, 1.0]
-    # }
+    param_grid_1  = {
+        'C': [0.01, 0.1, 0.5, 1, 5, 10],
+        'l1_ratio': [0.0, 0.15, 0.5, 0.85, 1.0]
+    }
     
-    # param_grid = {
-    #     'C': [3, 4, 5, 6, 7],
-    #     'l1_ratio': [0.75, 0.80, 0.85, 0.90, 0.95]
-    # }
+    param_grid_2 = {
+        'C': [3, 4, 5, 6, 7],
+        'l1_ratio': [0.75, 0.80, 0.85, 0.90, 0.95]
+    }
     
-    param_grid = {
+    param_grid_3 = {
         'C': [8, 9, 10, 11, 12],
         'l1_ratio': [0.40, 0.45, 0.50, 0.55, 0.60]
     }
     
-    clf = linear_model.LogisticRegression(
-        solver='saga', 
-        penalty='elasticnet', 
-        class_weight='balanced',
-        max_iter=1000,
-        tol=1e-3
-    )
+    # --------------------------------------------------
+    
+    param_grid_4 = {
+        'C': [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+        'l1_ratio': [0.0, 0.15, 0.5, 0.85, 1.0]
+    }
     
     cv = StratifiedKFold(n_splits=10, shuffle=True, random_state=42)
     
@@ -96,7 +95,7 @@ def run_cross_validation(data, labels):
     
     grid_search = GridSearchCV(
         estimator=clf,
-        param_grid=param_grid,
+        param_grid=param_grid_4,
         cv=cv,
         scoring=scoring,
         n_jobs=-1,
@@ -127,37 +126,13 @@ def run_cross_validation(data, labels):
     # {'C': 5, 'l1_ratio': 0.85}
     
     # first grid, f1_macro, w/ class balance
-    # {'C': 10, 'l1_ratio': 0.5}
+    # {'C': 10, 'l1_ratio': 0.5}    
 
 
-def fit_model(data, labels):
+def fit_model(clf, data, labels, C, l1_ratio):
     print("training")
-    # ------------------------- Classification Models -------------------------
-    
-    # clf = linear_model.SGDClassifier(loss="log_loss", penalty="elasticnet")
-    
-    clf = linear_model.LogisticRegression(
-        solver='saga', 
-        penalty='elasticnet', 
-        class_weight='balanced',
-        l1_ratio=0.85, 
-        max_iter=1000, # does what it says on the box
-        C=5, # inverse regularisation strength
-        tol=1e-3 # ||∇J||<tol
-    )
-    
-    
-    # print(np.sum(clf.coef_[0] > 2))
-    
+    clf.set_params(C=C, l1_ratio=l1_ratio)
     clf = clf.fit(data, labels['smokingstatus'])
-    
-    # ------------------------- Regression Models -------------------------
-    
-    # clf = linear_model.SGDRegressor(penalty='elasticnet', l1_ratio=0.15)
-    # # clf = linear_model.ElasticNet
-    
-    # clf = clf.fit(data, labels['SRPackyears'].astype(float))
-    # # clf = clf.fit(data, labels['DNAmPACKYRS'].astype(float))
     
     return clf
 
@@ -170,10 +145,48 @@ def evaluate_model(clf, data, labels):
 
 
 def main():
-    cohort_1_data, cohort_1_labels, cohort_2_data, cohort_2_labels = load_data()
-    # run_cross_validation(cohort_1_data, cohort_1_labels)
-    clf = fit_model(cohort_1_data, cohort_1_labels)
-    evaluate_model(clf, cohort_2_data, cohort_2_labels)
+    cohort_1_data, cohort_1_labels, cohort_2_data, cohort_2_labels = initialise_datasets()
+    X_train, X_test, y_train, y_test = train_test_split(
+        cohort_1_data, 
+        cohort_1_labels, 
+        test_size=0.1, 
+        random_state=42, 
+        stratify=cohort_1_labels['smokingstatus']
+    )
+    
+    # ------------------------- Classification Models -------------------------
+    
+    C = 12
+    l1_ratio = 0.5
+    # C = 5
+    # l1_ratio = 0.85
+    
+    # clf = linear_model.SGDClassifier(loss="log_loss", penalty="elasticnet")
+    
+    clf = linear_model.LogisticRegression(
+        solver='saga', 
+        penalty='elasticnet', 
+        class_weight='balanced',
+        max_iter=1000, # does what it says on the box
+        tol=1e-3 # ||∇J||<tol
+    )
+    
+    # print(np.sum(clf.coef_[0] > 2))
+    
+    # ------------------------- Regression Models -------------------------
+    
+    # clf = linear_model.SGDRegressor(penalty='elasticnet', l1_ratio=0.15)
+    # # clf = linear_model.ElasticNet
+    
+    # clf = clf.fit(data, labels['SRPackyears'].astype(float))
+    # # clf = clf.fit(data, labels['DNAmPACKYRS'].astype(float))
+    
+    # ------------------------- Tuning, Training, Evaluation -------------------------
+    
+    # run_cross_validation(clf, cohort_1_data, cohort_1_labels)
+    clf = fit_model(clf, X_train, y_train, C, l1_ratio)
+    evaluate_model(clf, X_test, y_test)
+    # evaluate_model(clf, cohort_2_data, cohort_2_labels)
 
 
 if __name__ == '__main__':
