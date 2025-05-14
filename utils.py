@@ -86,6 +86,21 @@ def plot_confusion_matrix(cm, labels=[POS_CLASS, NEG_CLASS], normalise=False):
     plt.title('Confusion Matrix')
     plt.yticks(rotation=90, va='center')
     
+def calc_multiclass_metrics(cm, aggregate=False):
+    fp = cm.sum(axis=0) - np.diag(cm)
+    fn = cm.sum(axis=1) - np.diag(cm)
+    tp = np.diag(cm)
+    tn = cm.sum() - (fp + fn + tp)
+    if aggregate: 
+        fp = fp.sum()
+        fn = fn.sum()
+        tp = tp.sum()
+        tn = tn.sum()
+    
+    tpr = tp / (tp + fn)
+    fpr = fp / (fp + tn)
+    
+    return tpr, fpr
 
 def calc_roc_metrics(y_true, y_score, pos_label=None):
     fpr, tpr, thresholds = roc_curve(y_true, y_score, pos_label=pos_label)
@@ -121,7 +136,13 @@ def log_regression_metrics(probabilities, labels, ovr=False):
     class_predictions = lb.inverse_transform(one_hot_predictions)
     
     cm = confusion_matrix(labels['smokingstatus'], class_predictions)
+    plot_confusion_matrix(cm, labels=lb.classes_, normalise=False)
     plot_confusion_matrix(cm, labels=lb.classes_, normalise=True)
+    # tpr, fpr = calc_multiclass_metrics(cm, aggregate=True)
+    # plot_roc_space(
+    #     roc_points=[(fpr, tpr, "Classifier")],
+    #     title='ROC space'
+    # )
         
     if ovr:
         # target class one-vs-rest roc curves

@@ -3,7 +3,6 @@ from sklearn import linear_model
 from sklearn.model_selection import train_test_split, cross_val_score, cross_validate, StratifiedKFold, GridSearchCV
 from utils import load_data, log_regression_metrics, SrSsMap
 
-
 def initialise_datasets():
     print("loading data")
     # labels = load_data(
