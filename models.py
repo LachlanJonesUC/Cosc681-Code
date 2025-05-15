@@ -15,19 +15,19 @@ def calc_DNAmPkyrs():
         usecols=(2)
     )
     
-    # labels = load_data(
-    #     filename='Data/Cohort_2_CAD/DNAmPkyrs/labels.csv', 
-    #     dtype=[
-    #         ('DNAmPACKYRS', np.float32),
-    #         ('smokingstatus', 'U20'),
-    #         ('SRPackyears', np.float32)
-    #     ],
-    #     usecols=(0, 3, 1)
-    # )
+    labels = load_data(
+        filename='Data/Cohort_2_CAD/DNAmPkyrs/labels.csv', 
+        dtype=[
+            ('DNAmPACKYRS', np.float32),
+            ('smokingstatus', 'U20'),
+            ('SRPackyears', np.float32)
+        ],
+        usecols=(0, 3, 1)
+    )
 
     DNAmPkyrs = np.matmul(data, coefficients)
     
-    return DNAmPkyrs
+    return DNAmPkyrs, labels
 
 def calc_mCigarette():
     data = load_data(
@@ -43,16 +43,16 @@ def calc_mCigarette():
         usecols=(2)
     )
     
-    # labels = load_data(
-    #     filename='Data/Cohort_2_CAD/mCigarette/labels.csv', 
-    #     dtype=[
-    #         ('DNAmPACKYRS', np.float32),
-    #         ('smokingstatus', 'U20'),
-    #         ('SRPackyears', np.float32)
-    #     ],
-    #     usecols=(0, 3, 1)
-    # )
+    labels = load_data(
+        filename='Data/Cohort_2_CAD/mCigarette/labels.csv', 
+        dtype=[
+            ('DNAmPACKYRS', np.float32),
+            ('smokingstatus', 'U20'),
+            ('SRPackyears', np.float32)
+        ],
+        usecols=(0, 3, 1)
+    )
 
     mCigarette = np.matmul(data, coefficients)
     
-    return mCigarette
+    return mCigarette, labels
