@@ -24,6 +24,7 @@ def calc_DNAmPkyrs():
         ],
         usecols=(0, 3, 1)
     )
+    labels['smokingstatus'] = SrSsMap(labels['smokingstatus'])
 
     DNAmPkyrs = np.matmul(data, coefficients)
     
@@ -52,6 +53,7 @@ def calc_mCigarette():
         ],
         usecols=(0, 3, 1)
     )
+    labels['smokingstatus'] = SrSsMap(labels['smokingstatus'])
 
     mCigarette = np.matmul(data, coefficients)
     

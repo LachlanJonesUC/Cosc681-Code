@@ -83,7 +83,7 @@ def plot_confusion_matrix(cm, labels=[POS_CLASS, NEG_CLASS], normalise=False):
         cm = cm.astype(np.float32) / cm.sum(axis=1, keepdims=True)
     disp = ConfusionMatrixDisplay(confusion_matrix=cm, display_labels=labels)
     disp.plot(cmap='Blues')
-    plt.title('Confusion Matrix')
+    plt.title('Confusion Matrix (Normalised)' if normalise else 'Confusion Matrix')
     plt.yticks(rotation=90, va='center')
     
 def calc_multiclass_metrics(cm, aggregate=False):
@@ -111,20 +111,20 @@ def calc_roc_metrics(y_true, y_score, pos_label=None):
     return fpr, tpr, auc_score, J, threshold
     
 
-def one_vs_one_roc(predictions, labels, p, n):
+def one_vs_one_roc(predictions, labels, p, n, model_name=None):
     mask = (labels['smokingstatus'] == p) | (labels['smokingstatus'] == n)
     y_true, y_score = labels['smokingstatus'][mask], predictions[mask]
 
     fpr, tpr, auc_score, J, threshold = calc_roc_metrics(y_true=y_true, y_score=y_score, pos_label=p)
-    
+        
     plot_roc_space(
         roc_curves=[(fpr, tpr, f'ROC curve (AUC={auc_score:.3f}, t={threshold:.3f})')], 
         roc_points=[(fpr[J], tpr[J], f'Optimal classifier ({fpr[J]:.3f}, {tpr[J]:.3f})')],
-        title=f'n={n} vs p={p} ROC Curve'
+        title=f'n={n} vs p={p} {model_name + " " if model_name else ""}ROC Curve'
     )
     
-    return (fpr, tpr, f'{n} vs {p} (AUC={auc_score:.3f})'), (fpr[J], tpr[J], None)
-    
+    legend = model_name if model_name else f'{n} vs {p}'
+    return (fpr, tpr, f'{legend} (AUC={auc_score:.3f})'), (fpr[J], tpr[J], None)
     
 def log_regression_metrics(probabilities, labels, ovr=False):
     """ code adapted from: https://scikit-learn.org/stable/auto_examples/model_selection/plot_roc.html """
@@ -144,6 +144,8 @@ def log_regression_metrics(probabilities, labels, ovr=False):
     #     title='ROC space'
     # )
         
+    plt.show()
+    
     if ovr:
         # target class one-vs-rest roc curves
         curves, points = [], []
@@ -202,11 +204,12 @@ def log_regression_metrics(probabilities, labels, ovr=False):
         ) / 2
         auc_score = auc(macro_fpr, macro_tpr)
         J = np.argmax(macro_tpr - macro_fpr)
+        title = f'{p_class} vs {n_class} AUC={auc_score:.3f}'
         
-        curves.append((macro_fpr, macro_tpr, f'{p_class} vs {n_class} AUC={auc_score:.3f}'))
+        curves.append((macro_fpr, macro_tpr, title))
         points.append((macro_fpr[J], macro_tpr[J], None))
 
-    plot_roc_space(roc_curves=curves, roc_points=points)
+    plot_roc_space(roc_curves=curves, roc_points=points, title="Macro-Averaged One vs One ROC Curves")
 
     plt.show()
     
@@ -218,3 +221,67 @@ def log_regression_metrics(probabilities, labels, ovr=False):
             xlabel='Probability'
         )
     plt.show()
+
+
+def compare_models(model, model_labels, DNAmPkyrs, DNAmPkyrs_labels, mCigarette, mCigarette_labels):    
+    lb = LabelBinarizer().fit(model_labels['smokingstatus'])
+    
+    curves, points = [], []
+    for n_index, p_index in itertools.combinations(range(3), 2):
+        n_class, p_class = lb.classes_[n_index], lb.classes_[p_index]
+        curve_1, _ = one_vs_one_roc(
+            predictions=model[:,p_index], 
+            labels=model_labels, 
+            p=p_class, 
+            n=n_class,
+            model_name="Trained Model"
+        )
+        curve_2, _ = one_vs_one_roc(
+            predictions=model[:,n_index], 
+            labels=model_labels, 
+            p=n_class, 
+            n=p_class,
+            model_name="Trained Model"
+        )
+
+        # Interpolate TPRs to common FPR grid
+        macro_fpr = np.linspace(0, 1, 1000)
+        macro_tpr = (
+            np.interp(macro_fpr, curve_1[0], curve_1[1]) +
+            np.interp(macro_fpr, curve_2[0], curve_2[1])
+        ) / 2
+        auc_score = auc(macro_fpr, macro_tpr)
+        J = np.argmax(macro_tpr - macro_fpr)
+        title = f'Model (AUC={auc_score:.3f})'
+        
+        DNAmPkyrs_curve, DNAmPkyrs_point = one_vs_one_roc(
+            predictions=DNAmPkyrs, 
+            labels=DNAmPkyrs_labels, 
+            p=p_class, 
+            n=n_class,
+            model_name="DNAmPkyrs"
+        )
+        
+        mCigarette_curve, mCigarette_point = one_vs_one_roc(
+            predictions=mCigarette, 
+            labels=mCigarette_labels, 
+            p=p_class, 
+            n=n_class,
+            model_name="mCigarette"
+        )
+    
+        plot_roc_space(
+            roc_curves=[
+                (macro_fpr, macro_tpr, title),
+                DNAmPkyrs_curve,
+                mCigarette_curve
+            ], 
+            roc_points=[
+                (macro_fpr[J], macro_tpr[J], None),
+                DNAmPkyrs_point,
+                mCigarette_point
+            ], 
+            title=f'{n_class} vs {p_class} ROC Comparison'
+        )
+        
+        plt.show()

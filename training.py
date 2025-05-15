@@ -1,7 +1,8 @@
 import numpy as np
 from sklearn import linear_model
 from sklearn.model_selection import train_test_split, cross_val_score, cross_validate, StratifiedKFold, GridSearchCV
-from utils import load_data, log_regression_metrics, SrSsMap
+from utils import load_data, log_regression_metrics, SrSsMap, compare_models
+from models import calc_DNAmPkyrs, calc_mCigarette
 
 def initialise_datasets():
     print("loading data")
@@ -133,14 +134,7 @@ def fit_model(clf, data, labels, C, l1_ratio):
     clf.set_params(C=C, l1_ratio=l1_ratio)
     clf = clf.fit(data, labels['smokingstatus'])
     
-    return clf
-
-
-def evaluate_model(clf, data, labels):
-    print("prediction")
-    probabilities = clf.predict_proba(data)
-
-    log_regression_metrics(probabilities=probabilities, labels=labels)
+    return clf  
 
 
 def main():
@@ -184,9 +178,17 @@ def main():
     
     # run_cross_validation(clf, cohort_1_data, cohort_1_labels)
     clf = fit_model(clf, X_train, y_train, C, l1_ratio)
-    evaluate_model(clf, X_test, y_test)
-    # evaluate_model(clf, cohort_2_data, cohort_2_labels)
+    
+    
+    print("prediction")
+    test_probabilities = clf.predict_proba(X_test)
+    log_regression_metrics(probabilities=test_probabilities, labels=y_test)
 
+    # ------------------------- Model Comparison -------------------------
+
+    cohort_2_probabilities = clf.predict_proba(cohort_2_data)
+    log_regression_metrics(probabilities=cohort_2_probabilities, labels=cohort_2_labels)
+    compare_models(cohort_2_probabilities, cohort_2_labels, *calc_DNAmPkyrs(), *calc_mCigarette())
 
 if __name__ == '__main__':
     main()
