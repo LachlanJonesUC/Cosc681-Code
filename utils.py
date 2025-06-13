@@ -223,7 +223,7 @@ def log_regression_metrics(probabilities, labels, ovr=False):
     plt.show()
 
 
-def compare_models(model, model_labels, DNAmPkyrs, DNAmPkyrs_labels, mCigarette, mCigarette_labels):    
+def compare_models(model, model_labels, DNAmPkyrs, DNAmPkyrs_labels, mCigarette, mCigarette_labels):
     lb = LabelBinarizer().fit(model_labels['smokingstatus'])
     
     curves, points = [], []
