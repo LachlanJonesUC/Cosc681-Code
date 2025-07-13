@@ -4,3 +4,7 @@ training_old.py
 __pycache__/
 *.pyc
 *.pyo
+preprocess_with_filter.sh
+preprocess.sh
+run_kruskal_wallis.sh
+graphs.py
