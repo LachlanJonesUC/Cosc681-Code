@@ -23,3 +23,5 @@ project
 `training.py` contains the pipeline for training models. This can be run directly as a Python file.
 
 `utils.py` contains several helper functions for training, most of which are for producing graphs and metrics for evaluation. 
+
+`models.py` contains functions for calculating the DNAmPACKYRS and mCigarette scores on your relevant datasets. 
